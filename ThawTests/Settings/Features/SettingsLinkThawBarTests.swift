@@ -11,6 +11,7 @@ import MenuBarModel
 import os
 import Testing
 @testable import Thaw
+import ThawUI
 
 /// The Thaw Bar page across the app and its settings process: one set of models stands for each,
 /// both on one throwaway defaults suite, as the two processes share the real one.
@@ -70,6 +71,7 @@ struct SettingsLinkThawBarTests {
     func appWideEditReachesTheApp() {
         let app = ThawBarSettings()
         let child = ThawBarSettings()
+        child.effects.tint = .iconNavy
         child.effects.motion = .smooth
         child.effects.speed = 1.5
         child.effects.highlight = .outline
@@ -82,6 +84,26 @@ struct SettingsLinkThawBarTests {
         #expect(app.lockThawBarPosition == child.lockThawBarPosition)
         #expect(app.useThawBarOnNotchOverflow == child.useThawBarOnNotchOverflow)
         #expect(app.thawBarLocationOnHotkey == child.thawBarLocationOnHotkey)
+    }
+
+    @Test("Loading effects bounds both sliders, tolerates bad data and restores defaults after removal")
+    func storedEffects() throws {
+        let settings = ThawBarSettings()
+        var effects = ThawBarEffects()
+        effects.opening = .instant
+        effects.magnification = 2
+        effects.speed = -1
+        Defaults.set(try JSONEncoder().encode(effects), forKey: .thawBarEffects)
+        settings.loadInitialState()
+        #expect(settings.effects.speed == 0.5)
+        #expect(settings.effects.magnification == 0.2)
+        #expect(settings.effects.opening == .instant)
+        Defaults.set(Data([0xFF]), forKey: .thawBarEffects)
+        settings.loadInitialState()
+        #expect(settings.effects.opening == .instant)
+        Defaults.removeObject(forKey: .thawBarEffects)
+        settings.loadInitialState()
+        #expect(settings.effects == ThawBarEffects())
     }
 
     @Test("The bar's own look edited on the page is sent to the app as it is saved")

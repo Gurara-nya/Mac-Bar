@@ -128,11 +128,15 @@ struct SettingsPaneRenderTests {
         try await expectTabsDraw(["This Space", "Wide displays"], appState: appState, render: render)
     }
 
-    @Test("Thaw Bar draws its options for all displays")
+    @Test("Thaw Bar draws the effects preview and its options for all displays")
     func thawBarPane() async throws {
         let appState = AppState()
         let render = render(ThawBarSettingsPane(displaySettings: appState.settings.displaySettings), appState: appState)
-        try await expectTabsDraw(["Options for all displays"], appState: appState, render: render)
+        try await expectTabsDraw(["Options for all displays", "Item effects"], appState: appState, render: render)
+        let original = try await drawnPixels(render)
+        appState.settings.thawBar.effects.highlight = .underline
+        appState.settings.thawBar.effects.motion = .off
+        await expectRedraw(render, from: original, "the preview redraws for a new highlight")
     }
 
     @Test("The allowed apps section draws")

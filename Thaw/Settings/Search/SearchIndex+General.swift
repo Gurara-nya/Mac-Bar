@@ -34,7 +34,7 @@ nonisolated extension SearchIndex {
             pane: .thawBar,
             section: "Item effects",
             keywords: ["animation", "hover", "magnification", "speed", "accent", "color", "highlight", "motion", "spring"],
-            property: nil
+            property: .thawBar("effects")
         ),
         SearchEntry(
             id: "general.lockThawBarPosition",
