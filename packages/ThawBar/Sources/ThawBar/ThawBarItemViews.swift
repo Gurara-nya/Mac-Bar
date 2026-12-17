@@ -27,21 +27,17 @@ struct ThawBarItemView: View {
     let sizing: ThawBarItemSize
     let tooltipDelay: TimeInterval
     let displayImage: MenuBarItemDisplayImage?
-    /// Whether the keyboard has highlighted this item.
     var isKeyboardFocused = false
-    /// Changes when Return or Space asks the highlighted item to click.
-    var activationRequest = 0
-    /// Told when the pointer enters this item, so the keyboard highlight can
-    /// give way to it.
-    var onPointerEntered: () -> Void = { /* Items outside a keyboard-driven list have no highlight to clear. */ }
+    var isHovered = false
+    var focusSpace: Namespace.ID?
+    var activationRequest: ThawBarKeyboardFocus.Activation?
+    var onHover: (Bool) -> Void = { _ in /* Standalone items have no shared highlight. */ }
 
-    @State private var isHovered = false
     @State private var isPressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Hover and keyboard highlight look the same: both say "this one".
     private var isHighlighted: Bool {
-        isHovered || isKeyboardFocused
+        isKeyboardFocused || isHovered
     }
 
     private var leftClickAction: () -> Void {
@@ -86,12 +82,29 @@ struct ThawBarItemView: View {
         }
     }
 
-    /// Pressed in, lifted while highlighted, or at rest. Reduce Motion drops the lift.
     private var glyphScale: CGFloat {
-        if isPressed {
-            return 0.96
+        guard !reduceMotion else { return 1 }
+        if isPressed { return 0.96 }
+        return isHighlighted ? 1.12 : 1
+    }
+
+    private var highlightShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: ThawRadius.control, style: .continuous)
+    }
+
+    @ViewBuilder
+    private var highlight: some View {
+        if isHighlighted || isPressed {
+            let fill = Color.clear.thawGlass(
+                .selection(.accentColor, strength: isPressed || isKeyboardFocused ? .selected : .hover),
+                in: highlightShape
+            )
+            if isHighlighted, let focusSpace {
+                fill.matchedGeometryEffect(id: "focus", in: focusSpace)
+            } else {
+                fill
+            }
         }
-        return isHighlighted && !reduceMotion ? 1.12 : 1.0
     }
 
     var body: some View {
@@ -107,23 +120,13 @@ struct ThawBarItemView: View {
                 drawnSize: sizing.glyphSize(for: image)
             )
             .contentShape(Rectangle())
-            .background {
-                if isHighlighted || isPressed {
-                    Color.clear.thawGlass(
-                        .selection(.accentColor, strength: isPressed ? .selected : .hover),
-                        in: RoundedRectangle(cornerRadius: ThawRadius.control, style: .continuous)
-                    )
-                }
-            }
-            // Stronger lift than the 1.02 row token for the small glyph. Reduce
-            // Motion drops the lift and leaves the hover wash. Only the pointer
-            // springs it; arrow keys move the highlight at once, and a press shows at once.
+            .background { highlight }
+            .thawSelectionCue(isSelected: isKeyboardFocused, in: highlightShape)
             .scaleEffect(glyphScale)
-            .thawAnimation(ThawMotion.interactive, value: isHovered)
-            .onChange(of: activationRequest) {
-                if isKeyboardFocused {
-                    leftClickAction()
-                }
+            .thawAnimation(ThawMotion.instant, value: isPressed)
+            .onChange(of: activationRequest) { _, request in
+                guard let request, request.id == entry.id else { return }
+                clickAction(with: request.secondary ? .right : .left)()
             }
             .overlay {
                 ThawBarItemClickView(
@@ -132,12 +135,7 @@ struct ThawBarItemView: View {
                     tooltipDelay: tooltipDelay,
                     leftClickAction: leftClickAction,
                     rightClickAction: rightClickAction,
-                    onHover: { hovering in
-                        isHovered = hovering
-                        if hovering {
-                            onPointerEntered()
-                        }
-                    },
+                    onHover: onHover,
                     thawMenuProvider: thawMenuProvider,
                     onPress: { isPressed = $0 }
                 )
@@ -227,7 +225,7 @@ struct ThawBarItemClickView: NSViewRepresentable {
             }
             let area = NSTrackingArea(
                 rect: bounds,
-                options: [.mouseEnteredAndExited, .activeAlways],
+                options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways],
                 owner: self,
                 userInfo: nil
             )
@@ -237,8 +235,19 @@ struct ThawBarItemClickView: NSViewRepresentable {
 
         override func mouseEntered(with event: NSEvent) {
             super.mouseEntered(with: event)
+            if let panel = window as? ThawBarPanel, panel.canBecomeKey, !panel.pointerRest.hasMoved() {
+                return
+            }
             tooltipController.scheduleShow(delay: tooltipDelay)
             onHover(true)
+        }
+
+        override func mouseMoved(with event: NSEvent) {
+            super.mouseMoved(with: event)
+            // The pointer can start moving without leaving the item that scrolled under it.
+            if let panel = window as? ThawBarPanel, panel.canBecomeKey, panel.pointerRest.hasMoved() {
+                onHover(true)
+            }
         }
 
         override func mouseExited(with event: NSEvent) {

@@ -52,7 +52,7 @@ struct ThawBarKeyboardFocusTests {
     @Test("Nothing is highlighted until the keyboard is used")
     func startsUnfocused() {
         let focus = ThawBarKeyboardFocus()
-        focus.update(itemCount: 3, arrangement: .row)
+        focus.update(itemIDs: ["a", "b", "c"], arrangement: .row)
         #expect(focus.index == nil)
         focus.begin()
         #expect(focus.index == 0)
@@ -65,19 +65,19 @@ struct ThawBarKeyboardFocusTests {
         focus.onLateHighlight = { lateHighlights += 1 }
         focus.begin()
         #expect(focus.index == nil)
-        focus.update(itemCount: 2, arrangement: .row)
-        focus.update(itemCount: 3, arrangement: .row)
+        focus.update(itemIDs: ["a", "b"], arrangement: .row)
+        focus.update(itemIDs: ["a", "b", "c"], arrangement: .row)
         #expect(focus.index == 0)
         #expect(lateHighlights == 1, "the first item is announced once, when it arrives")
         focus.end()
-        focus.update(itemCount: 3, arrangement: .row)
+        focus.update(itemIDs: ["a", "b", "c"], arrangement: .row)
         #expect(focus.index == nil)
     }
 
     @Test("A row moves left and right, stops at the ends, and ignores up and down")
     func rowMovement() {
         let focus = ThawBarKeyboardFocus()
-        focus.update(itemCount: 3, arrangement: .row)
+        focus.update(itemIDs: ["a", "b", "c"], arrangement: .row)
         focus.begin()
         focus.move(dx: -1, dy: 0)
         #expect(focus.index == 0)
@@ -92,7 +92,7 @@ struct ThawBarKeyboardFocusTests {
     @Test("A grid moves a whole row with up and down")
     func gridMovement() {
         let focus = ThawBarKeyboardFocus()
-        focus.update(itemCount: 8, arrangement: .grid(columns: 3))
+        focus.update(itemIDs: ["a", "b", "c", "d", "e", "f", "g", "h"], arrangement: .grid(columns: 3))
         focus.begin()
         focus.move(dx: 0, dy: 1)
         #expect(focus.index == 3)
@@ -105,19 +105,19 @@ struct ThawBarKeyboardFocusTests {
     @Test("Removing items keeps the highlight inside them")
     func clampsWhenItemsLeave() {
         let focus = ThawBarKeyboardFocus()
-        focus.update(itemCount: 5, arrangement: .row)
+        focus.update(itemIDs: ["a", "b", "c", "d", "e"], arrangement: .row)
         focus.begin()
         for _ in 0 ..< 4 {
             focus.move(dx: 1, dy: 0)
         }
-        focus.update(itemCount: 2, arrangement: .row)
+        focus.update(itemIDs: ["a", "b"], arrangement: .row)
         #expect(focus.index == 1)
     }
 
     @Test("The pointer takes the highlight only while the keyboard is in use")
     func pointerTakesOver() {
         let focus = ThawBarKeyboardFocus()
-        focus.update(itemCount: 4, arrangement: .row)
+        focus.update(itemIDs: ["a", "b", "c", "d"], arrangement: .row)
         focus.pointerEntered(2)
         #expect(focus.index == nil)
         focus.begin()
@@ -130,12 +130,13 @@ struct ThawBarKeyboardFocusTests {
     @Test("Return only asks for a click while something is highlighted")
     func activation() {
         let focus = ThawBarKeyboardFocus()
-        focus.update(itemCount: 2, arrangement: .row)
+        focus.update(itemIDs: ["a", "b"], arrangement: .row)
         focus.activate()
-        #expect(focus.activationRequest == 0)
+        #expect(focus.activationRequest == nil)
         focus.begin()
         focus.activate()
-        #expect(focus.activationRequest == 1)
+        #expect(focus.activationRequest?.id == "a")
+        #expect(focus.activationRequest?.secondary == false)
     }
 }
 

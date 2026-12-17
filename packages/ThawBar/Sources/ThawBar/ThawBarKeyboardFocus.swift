@@ -5,6 +5,7 @@
 //  Copyright (Thaw) © 2026 Toni Förster
 //  Licensed under the GNU GPLv3
 
+import Foundation
 import Observation
 
 /// Which Thaw Bar item the keyboard has highlighted, when a shortcut
@@ -27,67 +28,138 @@ final class ThawBarKeyboardFocus {
         case grid(columns: Int)
     }
 
-    /// The highlighted item's position among the bar's items.
+    enum Edge {
+        case first, last
+    }
+
+    /// SwiftUI may draw a different selection before the click is delivered.
+    struct Activation: Equatable {
+        let id: String
+        let secondary: Bool
+        let sequence: Int
+    }
+
+    /// A bar opened by a click tracks one hover even when an exit
+    /// arrives after the next entry.
+    private(set) var hoveredID: String?
     private(set) var index: Int?
+    private(set) var activationRequest: Activation?
+    /// A key can bring the same item back into view after a manual scroll.
+    private(set) var scrollRequest = 0
 
-    /// Bumped when Return or Space asks the highlighted item to click.
-    private(set) var activationRequest = 0
-
-    private var itemCount = 0
+    private var itemIDs = [String]()
     private var arrangement = Arrangement.row
-    /// Apart from index, which is also nil while a bar opened by the keyboard has no items yet.
     private var isInUse = false
+    private var prefix = ""
+    private var lastTyped: TimeInterval?
     /// Runs when items arrive after begin found none, so the panel can announce the first one.
     @ObservationIgnored var onLateHighlight: () -> Void = {}
 
-    /// Starts keyboard use: highlights the first item.
-    func begin() {
-        isInUse = true
-        index = itemCount > 0 ? 0 : nil
+    /// Match the rendered item by identity even before the new order reaches update.
+    var focusedID: String? {
+        guard let index, itemIDs.indices.contains(index) else { return nil }
+        return itemIDs[index]
     }
 
-    /// Ends keyboard use.
+    func begin() {
+        hoveredID = nil
+        isInUse = true
+        jump(to: .first)
+    }
+
     func end() {
         isInUse = false
+        hoveredID = nil
         index = nil
+        activationRequest = nil
+        prefix = ""
     }
 
-    /// Keeps the highlight inside the current items after they change.
-    func update(itemCount: Int, arrangement: Arrangement) {
-        self.itemCount = itemCount
+    /// Keep the same item across refreshes, falling back to its slot if it left.
+    func update(itemIDs: [String], arrangement: Arrangement) {
+        let previous = focusedID
+        self.itemIDs = itemIDs
         self.arrangement = arrangement
+        if let hoveredID, !itemIDs.contains(hoveredID) {
+            self.hoveredID = nil
+        }
         guard isInUse else { return }
-        let wasEmpty = index == nil
-        self.index = itemCount > 0 ? min(index ?? 0, itemCount - 1) : nil
-        if wasEmpty, self.index != nil {
+        prefix = ""
+        guard !itemIDs.isEmpty else {
+            index = nil
+            return
+        }
+        let next = previous.flatMap { itemIDs.firstIndex(of: $0) } ?? min(index ?? 0, itemIDs.count - 1)
+        reveal(next)
+        if previous == nil {
             onLateHighlight()
         }
     }
 
-    /// Moves the highlight. dx is -1 or 1 for left and right, dy for up
-    /// and down.
+    private func reveal(_ target: Int) {
+        index = target
+        scrollRequest += 1
+    }
+
+    func jump(to edge: Edge) {
+        prefix = ""
+        guard isInUse, !itemIDs.isEmpty else { return }
+        reveal(edge == .first ? 0 : itemIDs.count - 1)
+    }
+
     func move(dx: Int, dy: Int) {
-        guard itemCount > 0, let index else { return }
+        prefix = ""
+        guard let index else { return }
         let step = switch arrangement {
         case .row: dx
         case .column: dx + dy
         case let .grid(columns): dx + dy * max(1, columns)
         }
         guard step != 0 else { return }
-        self.index = min(itemCount - 1, max(0, index + step))
+        reveal(min(itemIDs.count - 1, max(0, index + step)))
     }
 
-    /// The pointer moved onto an item: the highlight follows it, so only one
-    /// item is ever marked and the arrow keys carry on from where the pointer
-    /// is. Does nothing while the keyboard is not in use.
+    /// A repeated initial visits the next match. More letters narrow the match
+    /// starting at the current item, even when several items have the same name.
+    func type(_ text: String, at time: TimeInterval, names: [String: String]) {
+        guard let index, !text.isEmpty else { return }
+        if let lastTyped, !(0 ..< 0.8).contains(time - lastTyped) {
+            prefix = ""
+        }
+        let cycling = prefix.caseInsensitiveCompare(text) == .orderedSame
+        let query = cycling ? text : prefix + text
+        let start = cycling ? index + 1 : index
+        for offset in itemIDs.indices {
+            let target = (start + offset) % itemIDs.count
+            guard let name = names[itemIDs[target]],
+                  name.range(of: query, options: [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current) != nil
+            else { continue }
+            prefix = query
+            lastTyped = time
+            reveal(target)
+            return
+        }
+        prefix = ""
+    }
+
     func pointerEntered(_ newIndex: Int) {
-        guard index != nil, newIndex >= 0, newIndex < itemCount else { return }
-        index = newIndex
+        guard itemIDs.indices.contains(newIndex) else { return }
+        if !isInUse {
+            hoveredID = itemIDs[newIndex]
+        } else if index != newIndex {
+            prefix = ""
+            index = newIndex
+        }
     }
 
-    /// Asks the highlighted item to click.
-    func activate() {
-        guard index != nil else { return }
-        activationRequest += 1
+    func pointerExited(_ id: String) {
+        if hoveredID == id {
+            hoveredID = nil
+        }
+    }
+
+    func activate(secondary: Bool = false) {
+        guard let focusedID else { return }
+        activationRequest = Activation(id: focusedID, secondary: secondary, sequence: (activationRequest?.sequence ?? 0) + 1)
     }
 }

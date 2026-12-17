@@ -9,9 +9,9 @@ import MenuBarModel
 import SwiftUI
 import ThawUI
 
-/// What the keyboard highlight has to follow: the item count and layout.
+/// What the keyboard highlight has to follow: the item order and layout.
 private struct KeyboardLayoutKey: Equatable {
-    let count: Int
+    let itemIDs: [String]
     let layout: ThawBarLayout
     let columns: Int
 }
@@ -22,6 +22,7 @@ struct ThawBarContentView: View {
     let keyboardFocus: ThawBarKeyboardFocus
     /// The bar this content is in, closed before an item opens; nil where there is none, as in tests.
     weak var panel: ThawBarPanel?
+    @Namespace private var focusSpace
     @State var frame = CGRect.zero
     @State var scrollIndicatorsFlashTrigger = 0
     @State var cacheGracePeriodActive = true
@@ -97,7 +98,7 @@ struct ThawBarContentView: View {
         ThawBarBorderShape.thawBarClip(height: contentHeight, roundness: outline.cornerRoundness)
     }
 
-    func itemView(for item: MenuBarItem, image: MenuBarItemDisplayImage?, at index: Int) -> ThawBarItemView {
+    func itemView(for item: MenuBarItem, image: MenuBarItemDisplayImage?, at index: Int) -> some View {
         ThawBarItemView(
             source: source,
             host: host,
@@ -108,10 +109,19 @@ struct ThawBarContentView: View {
             sizing: itemSizing,
             tooltipDelay: host.tooltipDelay,
             displayImage: image,
-            isKeyboardFocused: keyboardFocus.index == index,
+            isKeyboardFocused: keyboardFocus.focusedID == item.uniqueIdentifier,
+            isHovered: keyboardFocus.hoveredID == item.uniqueIdentifier,
+            focusSpace: focusSpace,
             activationRequest: keyboardFocus.activationRequest,
-            onPointerEntered: { keyboardFocus.pointerEntered(index) }
+            onHover: { hovering in
+                if hovering {
+                    keyboardFocus.pointerEntered(index)
+                } else {
+                    keyboardFocus.pointerExited(item.uniqueIdentifier)
+                }
+            }
         )
+        .id(item.tag)
     }
 
     /// Resolve each picture once by tag, shared by layout measurement and drawing.
@@ -166,13 +176,13 @@ struct ThawBarContentView: View {
         .frame(maxWidth: screen.frame.width)
         .fixedSize(horizontal: true, vertical: layout == .horizontal)
         // Keep keyboard focus in range and map arrows to the current layout.
-        .onChange(of: KeyboardLayoutKey(count: items.count, layout: layout, columns: gridColumns), initial: true) { _, key in
+        .onChange(of: KeyboardLayoutKey(itemIDs: items.map(\.uniqueIdentifier), layout: layout, columns: gridColumns), initial: true) { _, key in
             let arrangement: ThawBarKeyboardFocus.Arrangement = switch key.layout {
             case .horizontal: .row
             case .vertical: .column
             case .grid: .grid(columns: key.columns)
             }
-            keyboardFocus.update(itemCount: key.count, arrangement: arrangement)
+            keyboardFocus.update(itemIDs: key.itemIDs, arrangement: arrangement)
         }
         .onAppear {
             Self.diagLog.notice("""

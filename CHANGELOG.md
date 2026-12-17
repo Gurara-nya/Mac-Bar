@@ -24,6 +24,18 @@ the items under New and Fixed.
 
 ## [Unreleased]
 
+### New
+
+- In the Thaw Bar, type the start of an item's name to find it, press Home or End to jump to either end, or press Control-Return to right-click. Open the bar with a shortcut or turn on VoiceOver to use these keys.
+
+### Changed
+
+- The Thaw Bar highlight glides between icons and scrolls the selected item into view. Reduce Motion keeps the highlight and skips the movement.
+
+### Fixed
+
+- Moving through the Thaw Bar with the keyboard keeps one item highlighted, even when another item scrolls under the pointer. The highlight follows its item when the order changes.
+
 ## [3.0.2-beta] - 2026-12-17
 
 **macOS 27 only · Build 134**

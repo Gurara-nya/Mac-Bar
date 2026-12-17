@@ -139,6 +139,41 @@ struct ThawBarHostTests {
         #expect(!panel.isVisible)
     }
 
+    @Test("Typing highlights a named item and Control-Return sends it a right click")
+    func keyboardNavigation() async throws {
+        let screen = try #require(NSScreen.main)
+        let host = MinimalHost()
+        let entries = ["Alpha", "Beta", "Gamma"].map(LayoutEditorWorld.item).map(ThawBarEntry.init)
+        host.source.listed = entries
+        for entry in entries {
+            host.source.pictures[entry.id] = .icon(NSImage(size: NSSize(width: 20, height: 20)))
+        }
+        let panel = ThawBarPanel()
+        defer { panel.close() }
+        var spoken = [String]()
+        panel.voiceOver = ThawBarVoiceOver(isRunning: { true }, announce: { spoken.append($0) })
+        panel.performSetup(host: host, spaceOrDisplayChanges: Empty<Void, Never>(completeImmediately: false))
+        panel.dismissesOnOutsideClick = false
+        panel.show(section: .hidden, on: screen, triggeredByHotkey: true)
+
+        func press(_ key: UInt16, text: String = "", flags: NSEvent.ModifierFlags = []) throws {
+            let event = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 1, windowNumber: panel.windowNumber,
+                context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: key
+            ))
+            panel.keyDown(with: event)
+        }
+
+        await waitUntil { spoken.last?.contains("Alpha") == true }
+        try press(119) // End
+        try press(115) // Home
+        try press(11, text: "b")
+        #expect(Array(spoken.suffix(3)) == ["Gamma", "Alpha", "Beta"])
+        try press(36, flags: .control)
+        await waitUntil { !host.source.opened.isEmpty }
+        #expect(host.source.opened == [.init(id: entries[1].id, button: .right, display: screen.thawBarDisplayID)])
+    }
+
     @Test("Space and display changes close a shown bar only once")
     func spaceOrDisplayChangesDoNotCloseAnAlreadyClosedBarAgain() async throws {
         let screen = try #require(NSScreen.main)

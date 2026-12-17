@@ -60,11 +60,19 @@ final class ThawBarHostingView: NSHostingView<ThawBarContentView> {
         )
     }
 
-    /// The name VoiceOver reads for the item at index among the bar's items.
-    func itemName(at index: Int) -> String? {
+    /// Resolve names only when typing, so live picture updates do no extra work.
+    func itemNames() -> [String: String] {
         let entries = rootView.source.entries(on: rootView.screen.thawBarDisplayID)
-        guard entries.indices.contains(index) else { return nil }
-        return rootView.source.name(for: entries[index])
+        return entries.reduce(into: [:]) { names, entry in
+            names[entry.id] = rootView.source.name(for: entry)
+        }
+    }
+
+    /// VoiceOver should read the selected item even if the source has just reordered.
+    func itemName(for id: String) -> String? {
+        let entries = rootView.source.entries(on: rootView.screen.thawBarDisplayID)
+        guard let entry = entries.first(where: { $0.id == id }) else { return nil }
+        return rootView.source.name(for: entry)
     }
 
     @available(*, unavailable)

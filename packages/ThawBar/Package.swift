@@ -34,5 +34,9 @@ let package = Package(
                 .enableUpcomingFeature("InferIsolatedConformances"),
             ]
         ),
+        .testTarget(
+            name: "ThawBarTests",
+            dependencies: ["ThawBar"]
+        ),
     ]
 )

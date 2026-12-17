@@ -7,6 +7,7 @@
 
 import MenuBarModel
 import SwiftUI
+import ThawUI
 
 /// The items laid out in a row, a column or a grid.
 extension ThawBarContentView {
@@ -27,7 +28,20 @@ extension ThawBarContentView {
 
     func arrangedItems(_ items: [MenuBarItem]) -> some View {
         let images = resolvedImages(items: items)
-        return Group {
+        return ScrollViewReader { proxy in
+            scrollableItems(items, images: images)
+                .thawAnimation(ThawMotion.quick, value: keyboardFocus.focusedID)
+                .thawAnimation(ThawMotion.interactive, value: keyboardFocus.hoveredID)
+                .onChange(of: keyboardFocus.scrollRequest, initial: true) {
+                    guard let index = keyboardFocus.index, items.indices.contains(index) else { return }
+                    // Without an anchor SwiftUI scrolls only as far as needed to reveal the glyph.
+                    withThawAnimation(ThawMotion.quick) { proxy.scrollTo(items[index].tag) }
+                }
+        }
+    }
+
+    private func scrollableItems(_ items: [MenuBarItem], images: [MenuBarItemTag: MenuBarItemDisplayImage]) -> some View {
+        Group {
             switch layout {
             case .horizontal:
                 ScrollView(.horizontal) {

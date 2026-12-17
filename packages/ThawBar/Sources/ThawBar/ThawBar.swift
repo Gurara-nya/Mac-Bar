@@ -78,35 +78,16 @@ public final class ThawBarPanel: NSPanel {
     private var acceptsKeyboard = false
 
     var voiceOver = ThawBarVoiceOver()
+    let pointerRest = PointerRest()
 
     public override var canBecomeKey: Bool {
         acceptsKeyboard
     }
 
     public override func keyDown(with event: NSEvent) {
-        switch event.keyCode {
-        case 123: moveHighlight(dx: -1, dy: 0)
-        case 124: moveHighlight(dx: 1, dy: 0)
-        case 125: moveHighlight(dx: 0, dy: 1)
-        case 126: moveHighlight(dx: 0, dy: -1)
-        // Return, keypad Enter, Space.
-        case 36, 76, 49: keyboardFocus.activate()
-        default: super.keyDown(with: event)
+        if !acceptsKeyboard || !handleKeyDown(event) {
+            super.keyDown(with: event)
         }
-    }
-
-    private func moveHighlight(dx: Int, dy: Int) {
-        keyboardFocus.move(dx: dx, dy: dy)
-        announceHighlight()
-    }
-
-    /// Reads the highlighted item to VoiceOver, which can't see a highlight that is only drawn.
-    private func announceHighlight(openingWith barName: String? = nil) {
-        guard voiceOver.isRunning() else { return }
-        let itemName = keyboardFocus.index.flatMap { (contentView as? ThawBarHostingView)?.itemName(at: $0) }
-        let message = [barName, itemName].compactMap(\.self).joined(separator: ". ")
-        guard !message.isEmpty else { return }
-        voiceOver.announce(message)
     }
 
     /// Presentation tests disable global outside-click dismissal so unrelated clicks cannot close the test panel.
@@ -236,6 +217,8 @@ public final class ThawBarPanel: NSPanel {
         currentSection = section
         lastShowTimestamp = .now
 
+        // A second show can replace the section without closing the panel.
+        keyboardFocus.end()
         installContent(host: host, source: source, screen: screen, section: section)
 
         // Measure before placement: a zero-size panel at the right edge has no NSWindow.screen for later repositioning.
@@ -250,7 +233,9 @@ public final class ThawBarPanel: NSPanel {
         // Shortcut opens highlight the first item and take key focus without activating Thaw.
         // VoiceOver's press on the icon arrives as a click, so under VoiceOver click opens take focus too.
         acceptsKeyboard = triggeredByHotkey || voiceOver.isRunning()
+        acceptsMouseMovedEvents = acceptsKeyboard
         if acceptsKeyboard {
+            pointerRest.rest()
             makeKey()
             keyboardFocus.onLateHighlight = { [weak self] in self?.announceHighlight() }
             keyboardFocus.begin()
@@ -348,5 +333,59 @@ public final class ThawBarPanel: NSPanel {
         }
         // Reopening on another screen still needs placement when size is unchanged.
         updateOrigin(for: screen)
+    }
+}
+
+// MARK: - Keyboard navigation
+
+private extension ThawBarPanel {
+    func handleKeyDown(_ event: NSEvent) -> Bool {
+        let key = KeyCode(rawValue: Int(event.keyCode))
+        let modifiers = Modifiers(nsEventFlags: event.modifierFlags)
+        if key == .returnKey || key == .keypadEnter || key == .space {
+            let secondary = modifiers == .control && key != .space
+            guard modifiers.isEmpty || secondary else { return false }
+            if !event.isARepeat {
+                keyboardFocus.activate(secondary: secondary)
+            }
+            return true
+        }
+
+        let previous = keyboardFocus.index
+        if !navigate(key, modifiers: modifiers) {
+            guard modifiers.isEmpty || modifiers == .shift,
+                  let text = event.characters, !text.isEmpty, text.allSatisfy({ $0.isLetter || $0.isNumber }),
+                  let view = contentView as? ThawBarHostingView
+            else { return false }
+            guard !event.isARepeat else { return true }
+            keyboardFocus.type(text, at: event.timestamp, names: view.itemNames())
+        }
+        pointerRest.rest()
+        if keyboardFocus.index != previous {
+            announceHighlight()
+        }
+        return true
+    }
+
+    func navigate(_ key: KeyCode, modifiers: Modifiers) -> Bool {
+        switch (key, modifiers) {
+        case (.leftArrow, []): keyboardFocus.move(dx: -1, dy: 0)
+        case (.rightArrow, []): keyboardFocus.move(dx: 1, dy: 0)
+        case (.downArrow, []): keyboardFocus.move(dx: 0, dy: 1)
+        case (.upArrow, []): keyboardFocus.move(dx: 0, dy: -1)
+        case (.home, []), (.upArrow, .command): keyboardFocus.jump(to: .first)
+        case (.end, []), (.downArrow, .command): keyboardFocus.jump(to: .last)
+        default: return false
+        }
+        return true
+    }
+
+    /// Reads the highlighted item to VoiceOver, which can't see a highlight that is only drawn.
+    func announceHighlight(openingWith barName: String? = nil) {
+        guard voiceOver.isRunning() else { return }
+        let itemName = keyboardFocus.focusedID.flatMap { (contentView as? ThawBarHostingView)?.itemName(for: $0) }
+        let message = [barName, itemName].compactMap(\.self).joined(separator: ". ")
+        guard !message.isEmpty else { return }
+        voiceOver.announce(message)
     }
 }

@@ -16,6 +16,17 @@ It describes Thaw 3 on macOS 27. Thaw 2, for macOS 15 and 26, hasn't been checke
 
 ### Keyboard
 
+Open the Thaw Bar with a shortcut to use the keyboard. With VoiceOver on, clicking the bar's icon also gives it keyboard focus. VoiceOver reads the highlighted item's name.
+
+| Keys | What they do in the Thaw Bar |
+|---|---|
+| Arrow keys | Move the highlight and scroll the item into view. |
+| Home or Command-Up Arrow, End or Command-Down Arrow | Jump to the first or last item. |
+| Letters or numbers | Type the beginning of a name. Repeat the first letter to cycle through matches. Pause briefly to start over. |
+| Return or Space | Click the highlighted item. |
+| Control-Return | Right-click the highlighted item. |
+| Escape | Close the bar. |
+
 The item list in the Layout window (**Pop Out Editor** in Settings > Layout) works without a pointer:
 
 | Keys | What they do |
