@@ -42,12 +42,9 @@ nonisolated enum Constants {
     /// The app's display name.
     static let displayName = Bundle.main.displayName
 
-    /// Sparkle update checks are available on all supported OS versions.
-    ///
-    /// macOS 27 preview builds use the alpha channel by default; Stable and
-    /// Development remain available when those appcast items apply.
+    /// The upstream feed ships a different bundle and must not replace a fork build.
     static var supportsSparkleUpdates: Bool {
-        true
+        bundleIdentifier != "com.stonerl.Thaw.macbar"
     }
 
     // swiftlint:enable force_unwrapping
