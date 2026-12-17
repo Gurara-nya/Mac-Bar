@@ -50,6 +50,7 @@ final class ThawBarKeyboardFocus {
     private var itemIDs = [String]()
     private var arrangement = Arrangement.row
     private var isInUse = false
+    @ObservationIgnored private var readings = [String: [String]]()
     private var prefix = ""
     private var lastTyped: TimeInterval?
     /// Runs when items arrive after begin found none, so the panel can announce the first one.
@@ -72,6 +73,7 @@ final class ThawBarKeyboardFocus {
         hoveredID = nil
         index = nil
         activationRequest = nil
+        readings.removeAll()
         prefix = ""
     }
 
@@ -129,17 +131,43 @@ final class ThawBarKeyboardFocus {
         let cycling = prefix.caseInsensitiveCompare(text) == .orderedSame
         let query = cycling ? text : prefix + text
         let start = cycling ? index + 1 : index
-        for offset in itemIDs.indices {
-            let target = (start + offset) % itemIDs.count
-            guard let name = names[itemIDs[target]],
-                  name.range(of: query, options: [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current) != nil
-            else { continue }
-            prefix = query
-            lastTyped = time
-            reveal(target)
+        // A literal match anywhere in the bar wins over a transliteration.
+        let order = (start ..< start + itemIDs.count).map { $0 % itemIDs.count }
+        func matches(_ value: String) -> Bool {
+            value.range(of: query, options: [.anchored, .caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current) != nil
+        }
+        let literal = order.first { names[itemIDs[$0]].map(matches) == true }
+        guard let target = literal ?? order.first(where: { position in
+            guard let name = names[itemIDs[position]] else { return false }
+            return pinyin(for: name).contains(where: matches)
+        }) else {
+            prefix = ""
             return
         }
+        prefix = query
+        lastTyped = time
+        reveal(target)
+    }
+
+    /// Cache at most one bar session. Apple's transliterator separates syllables with spaces.
+    private func pinyin(for name: String) -> [String] {
+        if let cached = readings[name] { return cached }
+        guard name.unicodeScalars.contains(where: { (0x3400 ... 0x9FFF).contains($0.value) }),
+              let latin = name.applyingTransform(StringTransform("Han-Latin"), reverse: false)
+        else { return [] }
+        let words = latin.split(whereSeparator: \.isWhitespace)
+        let forms = [words.joined(), String(words.compactMap(\.first))]
+        readings[name] = forms
+        return forms
+    }
+
+    /// Command and a digit count from the first item in reading order.
+    func openItem(number: Int) -> Bool {
+        guard isInUse, (1 ... 9).contains(number), number <= itemIDs.count else { return false }
         prefix = ""
+        reveal(number - 1)
+        activate()
+        return true
     }
 
     func pointerEntered(_ newIndex: Int) {

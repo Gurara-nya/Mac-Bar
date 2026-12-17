@@ -84,6 +84,14 @@ public final class ThawBarPanel: NSPanel {
         acceptsKeyboard
     }
 
+    public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let digits: [KeyCode] = [.one, .two, .three, .four, .five, .six, .seven, .eight, .nine]
+        guard acceptsKeyboard, isKeyWindow, Modifiers(nsEventFlags: event.modifierFlags) == .command,
+              let position = digits.firstIndex(of: KeyCode(rawValue: Int(event.keyCode)))
+        else { return super.performKeyEquivalent(with: event) }
+        return event.isARepeat || keyboardFocus.openItem(number: position + 1) || super.performKeyEquivalent(with: event)
+    }
+
     public override func keyDown(with event: NSEvent) {
         if !acceptsKeyboard || !handleKeyDown(event) {
             super.keyDown(with: event)

@@ -135,4 +135,40 @@ struct ThawBarNavigationTests {
         focus.type("c", at: 1.2, names: names)
         #expect(focus.index == 0)
     }
+
+    @Test("Chinese names match Pinyin and initials without shadowing a literal name")
+    func pinyin() {
+        let focus = openedBar()
+        let labels = ["a": "电池", "b": "屏幕录制", "c": "Disk", "d": "屏幕亮度"]
+        focus.type("d", at: 1, names: labels)
+        #expect(focus.focusedID == "c")
+        focus.type("i", at: 1.1, names: labels)
+        focus.type("a", at: 1.2, names: labels)
+        #expect(focus.focusedID == "a")
+        focus.type("n", at: 1.3, names: labels)
+        #expect(focus.focusedID == "a")
+        focus.jump(to: .last)
+        focus.type("d", at: 2, names: labels)
+        focus.type("c", at: 2.1, names: labels)
+        #expect(focus.focusedID == "a")
+        focus.type("p", at: 3, names: labels)
+        focus.type("m", at: 3.1, names: labels)
+        focus.type("l", at: 3.2, names: labels)
+        focus.type("d", at: 3.3, names: labels)
+        #expect(focus.focusedID == "d")
+    }
+
+    @Test("Quick opening only activates a real item in a keyboard session")
+    func quickOpen() {
+        let focus = openedBar()
+        #expect(!focus.openItem(number: 0))
+        #expect(!focus.openItem(number: 6))
+        #expect(focus.activationRequest == nil)
+        #expect(focus.openItem(number: 4))
+        #expect(focus.activationRequest?.id == "d")
+        #expect(focus.activationRequest?.secondary == false)
+        focus.end()
+        #expect(!focus.openItem(number: 1))
+        #expect(focus.activationRequest == nil)
+    }
 }

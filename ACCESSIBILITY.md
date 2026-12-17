@@ -22,7 +22,8 @@ Open the Thaw Bar with a shortcut to use the keyboard. With VoiceOver on, clicki
 |---|---|
 | Arrow keys | Move the highlight and scroll the item into view. |
 | Home or Command-Up Arrow, End or Command-Down Arrow | Jump to the first or last item. |
-| Letters or numbers | Type the beginning of a name. Repeat the first letter to cycle through matches. Pause briefly to start over. |
+| Letters or numbers | Type the beginning of a name, including the pinyin or initials of a Chinese name. Repeat the first letter to cycle through matches. Pause briefly to start over. |
+| Command-1 through Command-9 | Open the corresponding item in the current bar, counting from the first. |
 | Return or Space | Click the highlighted item. |
 | Control-Return | Right-click the highlighted item. |
 | Escape | Close the bar. |
