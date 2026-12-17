@@ -1,0 +1,33 @@
+name: Mac-Bar macOS 27
+on:
+  push:
+    branches: [feat/macos27-thaw-bar]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-bar-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    if: github.repository == 'Gurara-nya/Mac-Bar'
+    runs-on: xcode-27
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [test, dmg]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/install-swiftlint.sh
+      - run: bash scripts/mac-bar.sh ${{ matrix.task }}
+      - if: matrix.task == 'dmg'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Mac-Bar-macOS27-arm64
+          path: build/mac-bar/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
