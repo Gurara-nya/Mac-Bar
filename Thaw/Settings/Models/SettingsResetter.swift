@@ -114,6 +114,7 @@ extension AppSettings {
     }
 
     func resetThawBar() {
+        thawBar.effects = ThawBarEffects()
         thawBar.lockThawBarPosition = Defaults.DefaultValue.lockThawBarPosition
         thawBar.useThawBarOnNotchOverflow = Defaults.DefaultValue.useThawBarOnNotchOverflow
         thawBar.useThawBar = Defaults.DefaultValue.useThawBar

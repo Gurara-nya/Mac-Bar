@@ -93,6 +93,7 @@ public nonisolated struct ThawBarAnchorIcon: Equatable, Sendable {
 public protocol ThawBarHost: AnyObject {
     // MARK: Drawing: read while the bar draws, so observable state read here redraws it.
 
+    var effects: ThawBarEffects { get }
     var outline: ThawBarOutline { get }
     func arrangement(on display: CGDirectDisplayID) -> ThawBarArrangement
     var tooltipDelay: TimeInterval { get }
@@ -152,6 +153,8 @@ public protocol ThawBarHost: AnyObject {
 }
 
 public extension ThawBarHost {
+    var effects: ThawBarEffects { ThawBarEffects() }
+
     func chrome(_ content: some View, shape: ThawBarBorderShape, on _: NSScreen) -> AnyView {
         AnyView(content.background(.regularMaterial, in: shape))
     }

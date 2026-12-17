@@ -236,7 +236,7 @@ public final class ThawBarPanel: NSPanel {
         host.barWillAppear(self, on: screen)
 
         // Keep the frontmost app's focus; keyboard-triggered opens take key focus separately.
-        PanelEntrance.present(self)
+        host.effects.present(self)
 
         // Shortcut opens highlight the first item and take key focus without activating Thaw.
         // VoiceOver's press on the icon arrives as a click, so under VoiceOver click opens take focus too.

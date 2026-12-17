@@ -70,11 +70,15 @@ struct SettingsLinkThawBarTests {
     func appWideEditReachesTheApp() {
         let app = ThawBarSettings()
         let child = ThawBarSettings()
+        child.effects.motion = .smooth
+        child.effects.speed = 1.5
+        child.effects.highlight = .outline
         child.lockThawBarPosition.toggle()
         child.useThawBarOnNotchOverflow.toggle()
         child.thawBarLocationOnHotkey.toggle()
 
         app.loadInitialState()
+        #expect(app.effects == child.effects)
         #expect(app.lockThawBarPosition == child.lockThawBarPosition)
         #expect(app.useThawBarOnNotchOverflow == child.useThawBarOnNotchOverflow)
         #expect(app.thawBarLocationOnHotkey == child.thawBarLocationOnHotkey)

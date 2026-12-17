@@ -24,6 +24,10 @@ final class ThawBarAppHost: ThawBarHost {
 
     // MARK: Drawing
 
+    var effects: ThawBarEffects {
+        appState?.settings.thawBar.effects ?? ThawBarEffects()
+    }
+
     var outline: ThawBarOutline {
         guard let appState else {
             return ThawBarOutline(cornerRoundness: 0, hasRoundedShape: false, notchInset: 0, border: nil, castsShadow: true)

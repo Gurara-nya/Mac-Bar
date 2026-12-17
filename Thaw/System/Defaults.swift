@@ -221,8 +221,7 @@ extension Defaults {
         // MARK: General Settings
 
         case showThawIcon = "ShowIceIcon"
-        /// Thaw 2's key, so a migrated choice carries over.
-        case showDockIconWithSettings = "ShowDockIconWithSettings"
+        case showDockIconWithSettings = "ShowDockIconWithSettings" // Kept for Thaw 2 migrations.
         case thawIcon = "IceIcon"
         case customThawIconIsTemplate = "CustomIceIconIsTemplate"
         case simpleMode = "SimpleMode"
@@ -239,6 +238,7 @@ extension Defaults {
         case menuBarAppearanceSpaceOverrides = "MenuBarAppearanceSpaceOverrides"
         case spaceMenuBarChoices = "SpaceMenuBarChoices"
         case lockThawBarPosition = "LockThawBarPosition"
+        case thawBarEffects = "ThawBarEffects"
         case useThawBarOnNotchOverflow = "UseThawBarOnNotchOverflow"
         case roundScreenCorners = "RoundScreenCorners"
         case showLookOnBuiltInDisplayOnly = "ShowLookOnBuiltInDisplayOnly"

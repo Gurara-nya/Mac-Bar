@@ -104,6 +104,7 @@ struct SettingsResetterTests {
     @Test("Resetting Visibility, Thaw Bar and screen corners puts back their defaults")
     func resetVisibilityThawBarAndCorners() {
         let settings = AppSettings()
+        settings.thawBar.effects.motion = .off
         settings.thawBar.lockThawBarPosition = !Defaults.DefaultValue.lockThawBarPosition
         settings.appearance.screenCornerRadius = Defaults.DefaultValue.screenCornerRadius + 3
         settings.visibility.showOnHover = !Defaults.DefaultValue.showOnHover
@@ -116,6 +117,7 @@ struct SettingsResetterTests {
         settings.resetThawBar()
         settings.resetScreenCorners()
 
+        #expect(settings.thawBar.effects == ThawBarEffects())
         #expect(settings.thawBar.lockThawBarPosition == Defaults.DefaultValue.lockThawBarPosition)
         #expect(settings.appearance.screenCornerRadius == Defaults.DefaultValue.screenCornerRadius)
         #expect(settings.visibility.showOnHover == Defaults.DefaultValue.showOnHover)

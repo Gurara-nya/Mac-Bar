@@ -34,11 +34,6 @@ struct ThawBarItemView: View {
     var onHover: (Bool) -> Void = { _ in /* Standalone items have no shared highlight. */ }
 
     @State private var isPressed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var isHighlighted: Bool {
-        isKeyboardFocused || isHovered
-    }
 
     private var leftClickAction: () -> Void {
         clickAction(with: .left)
@@ -82,31 +77,6 @@ struct ThawBarItemView: View {
         }
     }
 
-    private var glyphScale: CGFloat {
-        guard !reduceMotion else { return 1 }
-        if isPressed { return 0.96 }
-        return isHighlighted ? 1.12 : 1
-    }
-
-    private var highlightShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: ThawRadius.control, style: .continuous)
-    }
-
-    @ViewBuilder
-    private var highlight: some View {
-        if isHighlighted || isPressed {
-            let fill = Color.clear.thawGlass(
-                .selection(.accentColor, strength: isPressed || isKeyboardFocused ? .selected : .hover),
-                in: highlightShape
-            )
-            if isHighlighted, let focusSpace {
-                fill.matchedGeometryEffect(id: "focus", in: focusSpace)
-            } else {
-                fill
-            }
-        }
-    }
-
     var body: some View {
         if let image = displayImage {
             // Colour icons keep their own colours so they stay recognizable;
@@ -120,10 +90,13 @@ struct ThawBarItemView: View {
                 drawnSize: sizing.glyphSize(for: image)
             )
             .contentShape(Rectangle())
-            .background { highlight }
-            .thawSelectionCue(isSelected: isKeyboardFocused, in: highlightShape)
-            .scaleEffect(glyphScale)
-            .thawAnimation(ThawMotion.instant, value: isPressed)
+            .modifier(ThawBarItemEffect(
+                effects: host.effects,
+                focused: isKeyboardFocused,
+                hovered: isHovered,
+                pressed: isPressed,
+                space: focusSpace
+            ))
             .onChange(of: activationRequest) { _, request in
                 guard let request, request.id == entry.id else { return }
                 clickAction(with: request.secondary ? .right : .left)()

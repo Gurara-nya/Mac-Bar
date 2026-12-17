@@ -26,18 +26,22 @@ struct ThawBarSettingsPane: View {
             ThawSection {
                 Text("Preview")
             } content: {
-                let configuration = displaySettings.configuration(for: previewTarget)
-                ThawBarPreview(
-                    itemManager: appState.itemManager,
-                    layout: configuration.thawBarLayout,
-                    gridColumns: configuration.gridColumns,
-                    useThawBar: configuration.useThawBar,
-                    displayID: previewDisplayID,
-                    itemSpacing: configuration.thawBarItemSpacing,
-                    trimsItemMargins: configuration.thawBarTrimsItemMargins,
-                    itemScale: configuration.thawBarItemScale,
-                    useThawBarForAlwaysHidden: configuration.useThawBarForAlwaysHidden
-                )
+                if tab == .effects {
+                    ThawBarEffectsPreview(effects: appState.settings.thawBar.effects)
+                } else {
+                    let configuration = displaySettings.configuration(for: previewTarget)
+                    ThawBarPreview(
+                        itemManager: appState.itemManager,
+                        layout: configuration.thawBarLayout,
+                        gridColumns: configuration.gridColumns,
+                        useThawBar: configuration.useThawBar,
+                        displayID: previewDisplayID,
+                        itemSpacing: configuration.thawBarItemSpacing,
+                        trimsItemMargins: configuration.thawBarTrimsItemMargins,
+                        itemScale: configuration.thawBarItemScale,
+                        useThawBarForAlwaysHidden: configuration.useThawBarForAlwaysHidden
+                    )
+                }
             }
 
             SettingsPaneTabs(
@@ -55,6 +59,8 @@ struct ThawBarSettingsPane: View {
             case .look:
                 // The look sits under the preview it changes; it applies on every display.
                 ThawBarAppearanceEditor(configuration: Bindable(appState.appearanceManager).configuration)
+            case .effects:
+                ThawBarEffectsControls(settings: appState.settings.thawBar)
             case .allDisplays:
                 ThawSection("Options for all displays") {
                     appWideOptions
@@ -189,18 +195,23 @@ struct ThawBarSettingsPane: View {
 nonisolated enum ThawBarTab: CaseIterable, ThawTab {
     case display
     case look
+    case effects
     case allDisplays
 
     /// The tab holding a search result's section.
     init?(section: String) {
-        guard section == "Options for all displays" else { return nil }
-        self = .allDisplays
+        switch section {
+        case "Options for all displays": self = .allDisplays
+        case "Item effects": self = .effects
+        default: return nil
+        }
     }
 
     var title: LocalizedStringResource {
         switch self {
         case .display: "Display"
         case .look: "Look"
+        case .effects: "Effects"
         case .allDisplays: "All Displays"
         }
     }
@@ -209,6 +220,7 @@ nonisolated enum ThawBarTab: CaseIterable, ThawTab {
         switch self {
         case .display: "display"
         case .look: "paintbrush"
+        case .effects: "sparkles"
         case .allDisplays: "rectangle.on.rectangle"
         }
     }

@@ -28,6 +28,15 @@ nonisolated extension SearchIndex {
             property: .general("simpleMode")
         ),
         SearchEntry(
+            id: "thawBar.effects",
+            title: "Item effects",
+            descriptionText: String(localized: "Choose how the bar opens and how highlighted icons move and look."),
+            pane: .thawBar,
+            section: "Item effects",
+            keywords: ["animation", "hover", "magnification", "speed", "accent", "color", "highlight", "motion", "spring"],
+            property: nil
+        ),
+        SearchEntry(
             id: "general.lockThawBarPosition",
             titleKey: "Lock \(Constants.displayName) Bar position",
             titleText: "Lock \(Constants.displayName) Bar position",

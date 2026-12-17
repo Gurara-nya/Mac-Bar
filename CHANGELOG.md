@@ -26,10 +26,13 @@ the items under New and Fixed.
 
 ### New
 
+- In Settings > Thaw Bar > Effects, preview how the bar opens, adjust icon speed and magnification, and choose a highlight style and color.
+- Press Command-1 through Command-9 to open one of the first nine items in the Thaw Bar. Type pinyin or initials to find Chinese names.
 - In the Thaw Bar, type the start of an item's name to find it, press Home or End to jump to either end, or press Control-Return to right-click. Open the bar with a shortcut or turn on VoiceOver to use these keys.
 
 ### Changed
 
+- The Mac-Bar test build installs separately and leaves automatic updates from the original Thaw app off.
 - The Thaw Bar highlight glides between icons and scrolls the selected item into view. Reduce Motion keeps the highlight and skips the movement.
 
 ### Fixed

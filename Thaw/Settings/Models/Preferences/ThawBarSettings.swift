@@ -14,6 +14,13 @@ import Observation
 @MainActor
 @Observable
 final class ThawBarSettings: SettingsURIHandling {
+    var effects = ThawBarEffects() {
+        didSet {
+            guard effects != oldValue, let data = try? JSONEncoder().encode(effects) else { return }
+            Defaults.set(data, forKey: .thawBarEffects)
+        }
+    }
+
     /// A Boolean value that indicates whether the Thaw Bar is pinned in
     /// place instead of being draggable by its background.
     var lockThawBarPosition = Defaults.DefaultValue.lockThawBarPosition {
@@ -82,6 +89,15 @@ final class ThawBarSettings: SettingsURIHandling {
 
     /// Reads the stored values.
     func loadInitialState() {
+        if let data = Defaults.data(forKey: .thawBarEffects) {
+            if var stored = try? JSONDecoder().decode(ThawBarEffects.self, from: data) {
+                stored.speed = stored.boundedSpeed
+                stored.magnification = stored.boundedMagnification
+                effects = stored
+            }
+        } else {
+            effects = ThawBarEffects()
+        }
         Defaults.ifPresent(key: .lockThawBarPosition, assign: &lockThawBarPosition)
         Defaults.ifPresent(key: .useThawBarOnNotchOverflow, assign: &useThawBarOnNotchOverflow)
         Defaults.ifPresent(key: .useThawBar, assign: &useThawBar)
