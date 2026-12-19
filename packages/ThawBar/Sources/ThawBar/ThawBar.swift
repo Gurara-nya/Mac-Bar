@@ -39,10 +39,10 @@ public final class ThawBarPanel: NSPanel {
     public private(set) var folderMemberIdentifiers: [String]?
 
     /// Active category identifier while presentation == .category.
-    public private(set) var activeCategoryID: String?
+    public internal(set) var activeCategoryID: String?
 
     /// Opening icon bounds in cache-global coordinates; its horizontal center overrides normal placement.
-    private(set) var openingIconFrame: CGRect?
+    var openingIconFrame: CGRect?
 
     /// The pointer's x when the bar opened at the pointer. Resizes reposition the panel, and
     /// re-reading a pointer that has since moved off empty menu bar space would resolve Dynamic
@@ -261,6 +261,41 @@ public final class ThawBarPanel: NSPanel {
         startRefreshAfterOpening(host: host)
     }
 
+    public func hide() {
+        if presentation == .section, let name = currentSection, !isAskingHostToHideSection {
+            isAskingHostToHideSection = true
+            defer { isAskingHostToHideSection = false }
+            host?.hideSection(name, closing: self)
+        }
+        close()
+    }
+
+    public override func close() {
+        let closingSection = currentSection
+        CustomTooltipPanel.shared.dismiss()
+        cacheTask?.cancel()
+        cacheTask = nil
+        anchorRetry.cancel()
+        outsideClickMonitor?.stop()
+        outsideClickMonitor = nil
+        escapeMonitor?.stop()
+        escapeMonitor = nil
+        acceptsKeyboard = false
+        keyboardFocus.end()
+        resetTransitionStateOnClose()
+        // Keep the hosting graph for the next open; show() replaces its inputs instead of rebuilding.
+        currentSection = nil
+        let ownedSection = presentation == .section
+        presentation = .section
+        host?.categoryPanelDidChange(activeCategoryID: nil)
+        host?.barPresentedDidChange(false)
+        PanelEntrance.dismiss(self)
+        super.close()
+        host?.barDidClose(owningSection: ownedSection ? closingSection : nil)
+    }
+}
+
+extension ThawBarPanel {
     private func logShow(on screen: NSScreen, host: any ThawBarHost) {
         let menuBarHeight = host.menuBarHeight(on: screen)
         diagLog.notice("""
@@ -312,39 +347,6 @@ public final class ThawBarPanel: NSPanel {
         cacheTask = Task { [weak host] in
             await host?.refreshAfterOpening()
         }
-    }
-
-    public func hide() {
-        if presentation == .section, let name = currentSection, !isAskingHostToHideSection {
-            isAskingHostToHideSection = true
-            defer { isAskingHostToHideSection = false }
-            host?.hideSection(name, closing: self)
-        }
-        close()
-    }
-
-    public override func close() {
-        let closingSection = currentSection
-        CustomTooltipPanel.shared.dismiss()
-        cacheTask?.cancel()
-        cacheTask = nil
-        anchorRetry.cancel()
-        outsideClickMonitor?.stop()
-        outsideClickMonitor = nil
-        escapeMonitor?.stop()
-        escapeMonitor = nil
-        acceptsKeyboard = false
-        keyboardFocus.end()
-        resetTransitionStateOnClose()
-        // Keep the hosting graph for the next open; show() replaces its inputs instead of rebuilding.
-        currentSection = nil
-        let ownedSection = presentation == .section
-        presentation = .section
-        host?.categoryPanelDidChange(activeCategoryID: nil)
-        host?.barPresentedDidChange(false)
-        PanelEntrance.dismiss(self)
-        super.close()
-        host?.barDidClose(owningSection: ownedSection ? closingSection : nil)
     }
 
     func resizeToContent(on targetScreen: NSScreen? = nil, animated: Bool = false) {

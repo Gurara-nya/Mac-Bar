@@ -140,34 +140,6 @@ enum LayoutBarItemMenu {
         )
     }
 
-    static func categoryEntry(for item: MenuBarItem, appState: AppState) -> NSMenuItem? {
-        let manager = appState.categoryManager
-        guard manager.hasAssignableCategories, MenuBarCategory.isCategorizable(item) else {
-            return nil
-        }
-        let current = manager.categorySet.category(containing: item.uniqueIdentifier)?.id
-        let submenu = NSMenu()
-        for category in manager.categorySet.categories {
-            let entry = ClosureMenuItem(title: category.name) {
-                manager.assign([item], to: .custom(category.id))
-            }
-            entry.state = current == category.id ? .on : .off
-            submenu.addItem(entry)
-        }
-        if !manager.categorySet.categories.isEmpty {
-            submenu.addItem(.separator())
-        }
-        let otherEntry = ClosureMenuItem(title: manager.displayName(for: .other)) {
-            manager.assign([item], to: .other)
-        }
-        otherEntry.state = current == nil ? .on : .off
-        submenu.addItem(otherEntry)
-
-        let entry = NSMenuItem(title: String(localized: "Category"), action: nil, keyEquivalent: "")
-        entry.submenu = submenu
-        return entry
-    }
-
     static func moveEntry(for item: MenuBarItem, appState: AppState) -> NSMenuItem {
         let current = appState.menuBarManager.sectionController.section(for: item)
         let submenu = NSMenu()
@@ -302,6 +274,36 @@ enum LayoutBarItemMenu {
                 UngroupUndo.ungroup(group.origin, name: name, manager: manager, folders: folders, undoManager: undoManager)
             }
         )
+    }
+}
+
+extension LayoutBarItemMenu {
+    static func categoryEntry(for item: MenuBarItem, appState: AppState) -> NSMenuItem? {
+        let manager = appState.categoryManager
+        guard manager.hasAssignableCategories, MenuBarCategory.isCategorizable(item) else {
+            return nil
+        }
+        let current = manager.categorySet.category(containing: item.uniqueIdentifier)?.id
+        let submenu = NSMenu()
+        for category in manager.categorySet.categories {
+            let entry = ClosureMenuItem(title: category.name) {
+                manager.assign([item], to: .custom(category.id))
+            }
+            entry.state = current == category.id ? .on : .off
+            submenu.addItem(entry)
+        }
+        if !manager.categorySet.categories.isEmpty {
+            submenu.addItem(.separator())
+        }
+        let otherEntry = ClosureMenuItem(title: manager.displayName(for: .other)) {
+            manager.assign([item], to: .other)
+        }
+        otherEntry.state = current == nil ? .on : .off
+        submenu.addItem(otherEntry)
+
+        let entry = NSMenuItem(title: String(localized: "Category"), action: nil, keyEquivalent: "")
+        entry.submenu = submenu
+        return entry
     }
 }
 
