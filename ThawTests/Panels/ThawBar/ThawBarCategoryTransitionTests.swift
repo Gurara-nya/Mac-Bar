@@ -13,6 +13,7 @@ import Testing
 @testable import Thaw
 @testable import ThawBar
 
+@MainActor
 @Suite("Thaw Bar category motion")
 struct ThawBarCategoryMotionTests {
     @Test("Direction follows horizontal travel across menu bar category triggers")

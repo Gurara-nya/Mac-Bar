@@ -20,6 +20,7 @@ final class MenuBarCategoryManager {
 
     @ObservationIgnored let diagLog = DiagLog(category: "MenuBarCategoryManager")
     @ObservationIgnored let defaults: UserDefaults
+    @ObservationIgnored let createsStatusItems: Bool
     @ObservationIgnored weak var appState: AppState?
     @ObservationIgnored var statusItems: [MenuBarCategoryTarget: NSStatusItem] = [:]
 
@@ -29,8 +30,9 @@ final class MenuBarCategoryManager {
     /// Identifier of the category currently open in ThawBarPanel, used for button highlighting.
     private(set) var activeCategoryID: String?
 
-    init(defaults: UserDefaults = Defaults.store) {
+    init(defaults: UserDefaults = Defaults.store, createsStatusItems: Bool = true) {
         self.defaults = defaults
+        self.createsStatusItems = createsStatusItems
         load()
     }
 

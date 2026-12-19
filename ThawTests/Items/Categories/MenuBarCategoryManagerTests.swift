@@ -61,7 +61,7 @@ struct MenuBarCategoryManagerTests {
         let otherApp = LayoutEditorWorld.item(MenuBarItemTag(namespace: .string("com.example.misc"), title: "Misc"))
         world.seat([aiApp, toolApp, otherApp], in: .hidden)
 
-        let manager = MenuBarCategoryManager()
+        let manager = MenuBarCategoryManager(createsStatusItems: false)
         manager.appState = world.appState
         let ai = manager.createCategory(name: "AI", symbol: "sparkles")
         let tool = manager.createCategory(name: "Tool", symbol: "wrench.and.screwdriver")

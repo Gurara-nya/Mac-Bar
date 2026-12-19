@@ -35,7 +35,7 @@ extension MenuBarCategoryManager {
     }
 
     func reconcileStatusItems() {
-        guard appState != nil else { return }
+        guard createsStatusItems, appState != nil else { return }
         let activeTargets = categorySet.activeTargets
         let activeSet = Set(activeTargets)
 
