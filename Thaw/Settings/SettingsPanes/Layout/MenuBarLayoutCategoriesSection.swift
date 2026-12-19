@@ -57,7 +57,7 @@ struct MenuBarLayoutCategoriesSection: View {
             )
             .help("Places each category in the menu bar and opens its items in a smooth, continuous popup.")
 
-            Picker(
+            ThawPicker(
                 "Default popup view",
                 selection: Binding(
                     get: { categorySet.defaultPopupStyle },
