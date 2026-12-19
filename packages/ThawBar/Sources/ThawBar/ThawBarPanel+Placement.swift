@@ -10,15 +10,15 @@ import MenuBarModel
 
 extension ThawBarPanel {
     /// Nil when the panel is wider than the screen and no placement fits.
-    private func fittableXRange(on screen: NSScreen) -> ClosedRange<CGFloat>? {
+    private func fittableXRange(forWidth width: CGFloat, on screen: NSScreen) -> ClosedRange<CGFloat>? {
         let lower = screen.frame.minX
-        let upper = screen.frame.maxX - frame.width
+        let upper = screen.frame.maxX - width
         return lower <= upper ? lower ... upper : nil
     }
 
     /// The origin Y that rests the panel's top edge just under the menu bar.
-    private func restingY(on screen: NSScreen, host: any ThawBarHost) -> CGFloat {
-        return (screen.frame.maxY - 1) - host.menuBarHeight(on: screen) - frame.height
+    private func restingY(forHeight height: CGFloat, on screen: NSScreen, host: any ThawBarHost) -> CGFloat {
+        return (screen.frame.maxY - 1) - host.menuBarHeight(on: screen) - height
     }
 
     /// Prefer Bridging bounds, which remain reliable offscreen.
@@ -80,26 +80,26 @@ extension ThawBarPanel {
     }
 
     /// Hotkey placement overrides configuration and centers on the pointer in both axes.
-    private func hotkeyOrigin(on screen: NSScreen) -> CGPoint? {
+    private func hotkeyOrigin(forSize size: CGSize, on screen: NSScreen) -> CGPoint? {
         guard hotkeyLocationOverride, let mouse = pointerLocation() else {
             return nil
         }
-        let x = (mouse.x - frame.width / 2).clamped(to: fittableXRange(on: screen) ?? screen.frame.minX ... screen.frame.minX)
-        let maxOriginY = max(screen.frame.minY, screen.frame.maxY - frame.height)
+        let x = (mouse.x - size.width / 2).clamped(to: fittableXRange(forWidth: size.width, on: screen) ?? screen.frame.minX ... screen.frame.minX)
+        let maxOriginY = max(screen.frame.minY, screen.frame.maxY - size.height)
         return CGPoint(
             x: x,
-            y: (mouse.y - frame.height / 2).clamped(to: screen.frame.minY ... maxOriginY)
+            y: (mouse.y - size.height / 2).clamped(to: screen.frame.minY ... maxOriginY)
         )
     }
 
     /// The x a concrete location asks for, before clamping; nil when its anchor can't be found.
-    private func desiredX(for resolved: ThawBarLocation, on screen: NSScreen, host: any ThawBarHost) -> CGFloat? {
+    private func desiredX(for resolved: ThawBarLocation, width: CGFloat, on screen: NSScreen, host: any ThawBarHost) -> CGFloat? {
         switch resolved {
         case .dynamic:
             // Reduced to a concrete location before this is asked.
             nil
         case .mousePointer:
-            pointerLocation().map { $0.x - frame.width / 2 }
+            pointerLocation().map { $0.x - width / 2 }
         case .thawIcon:
             controlItemAnchorBounds(host: host).flatMap { anchor -> CGFloat? in
                 guard Self.isUsableThawIconAnchor(anchor, screenFrame: screen.frame) else {
@@ -109,20 +109,20 @@ extension ThawBarPanel {
                     )
                     return nil
                 }
-                return anchor.midX - frame.width / 2
+                return anchor.midX - width / 2
             }
         case .leftAligned:
             screen.frame.minX + 24
         case .rightAligned:
-            screen.frame.maxX - frame.width - 24
+            screen.frame.maxX - width - 24
         }
     }
 
     /// Resolve a concrete location and clamp it on-screen; missing anchors or oversized panels use the right edge.
-    private func floatingOrigin(for location: ThawBarLocation, on screen: NSScreen, host: any ThawBarHost) -> CGPoint {
-        let y = restingY(on: screen, host: host)
+    func floatingOrigin(forSize size: CGSize, location: ThawBarLocation, on screen: NSScreen, host: any ThawBarHost) -> CGPoint {
+        let y = restingY(forHeight: size.height, on: screen, host: host)
 
-        if let origin = hotkeyOrigin(on: screen) {
+        if let origin = hotkeyOrigin(forSize: size, on: screen) {
             return origin
         }
 
@@ -134,17 +134,17 @@ extension ThawBarPanel {
             showsThawIcon: host.showsAnchorIcon
         )
 
-        let rightEdgeX = screen.frame.maxX - frame.width
-        guard let xRange = fittableXRange(on: screen) else {
+        let rightEdgeX = screen.frame.maxX - size.width
+        guard let xRange = fittableXRange(forWidth: size.width, on: screen) else {
             return CGPoint(x: rightEdgeX, y: y)
         }
 
         // Opening icons override configured placement.
         if let openingIconFrame, (screen.frame.minX ... screen.frame.maxX).contains(openingIconFrame.midX) {
-            return CGPoint(x: (openingIconFrame.midX - frame.width / 2).clamped(to: xRange), y: y)
+            return CGPoint(x: (openingIconFrame.midX - size.width / 2).clamped(to: xRange), y: y)
         }
         if let openingPointerX {
-            return CGPoint(x: (openingPointerX - frame.width / 2).clamped(to: xRange), y: y)
+            return CGPoint(x: (openingPointerX - size.width / 2).clamped(to: xRange), y: y)
         }
 
         // A disabled icon falls back silently; logging normal behavior would repeat every layout pass.
@@ -152,7 +152,7 @@ extension ThawBarPanel {
             return CGPoint(x: rightEdgeX, y: y)
         }
 
-        guard let desiredX = desiredX(for: resolved, on: screen, host: host) else {
+        guard let desiredX = desiredX(for: resolved, width: size.width, on: screen, host: host) else {
             // Log the unresolved anchor so right-edge fallback is distinguishable from an ignored setting.
             diagLog.warning("ThawBar: \(resolved) did not resolve an anchor; parking at the screen's right edge")
             let lookAgain: @MainActor () -> Void = { [weak self] in self?.retryIconAnchor(on: screen) }
@@ -170,7 +170,7 @@ extension ThawBarPanel {
 
     func updateOrigin(for screen: NSScreen) {
         guard let host else { return }
-        let origin = floatingOrigin(for: host.location(on: screen.thawBarDisplayID), on: screen, host: host)
+        let origin = floatingOrigin(forSize: frame.size, location: host.location(on: screen.thawBarDisplayID), on: screen, host: host)
         guard origin != frame.origin else { return }
         setFrameOrigin(origin)
     }

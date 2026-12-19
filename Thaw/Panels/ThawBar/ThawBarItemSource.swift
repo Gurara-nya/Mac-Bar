@@ -9,21 +9,28 @@ import AppKit
 import Combine
 import MenuBarModel
 
-/// Thaw's Thaw Bar source: the managed items of one section, or of one folder when it is open.
+/// Thaw's Thaw Bar source: the managed items of one section, folder, or category.
 @MainActor
 @Observable
 final class ThawBarItemSource: ThawBarSource {
     private let appState: AppState
     private let section: MenuBarSection.Name
     private let folderMembers: [String]?
+    private let categoryTarget: MenuBarCategoryTarget?
     /// Picks the Thaw icon's picture. Kept here because the control item publishes it through Combine, not Observation.
     private var visibleControlItemState: ControlItem.HidingState
     @ObservationIgnored private var visibleControlItemStateSubscription: AnyCancellable?
 
-    init(appState: AppState, section: MenuBarSection.Name, folderMembers: [String]? = nil) {
+    init(
+        appState: AppState,
+        section: MenuBarSection.Name,
+        folderMembers: [String]? = nil,
+        categoryTarget: MenuBarCategoryTarget? = nil
+    ) {
         self.appState = appState
         self.section = section
         self.folderMembers = folderMembers
+        self.categoryTarget = categoryTarget
         let visibleControlItem = appState.menuBarManager.section(withName: .visible)?.controlItem
         visibleControlItemState = visibleControlItem?.state ?? .hideSection
         visibleControlItemStateSubscription = visibleControlItem?.$state.dropFirst().sink { [weak self] state in
@@ -31,8 +38,15 @@ final class ThawBarItemSource: ThawBarSource {
         }
     }
 
+    convenience init(appState: AppState, categoryTarget: MenuBarCategoryTarget) {
+        self.init(appState: appState, section: .hidden, folderMembers: nil, categoryTarget: categoryTarget)
+    }
+
     func entries(on _: CGDirectDisplayID) -> [ThawBarEntry] {
-        ThawBarItems.items(
+        if let categoryTarget {
+            return appState.categoryManager.items(for: categoryTarget).map(ThawBarEntry.init)
+        }
+        return ThawBarItems.items(
             in: section,
             folderMembers: folderMembers,
             itemManager: appState.itemManager,
@@ -83,8 +97,20 @@ final class ThawBarItemSource: ThawBarSource {
         MenuBarItemDisplayName.displayName(for: entry.item)
     }
 
-    /// Hidden and Always Hidden say they're empty and offer Layout; other sections wait for items.
+    /// Hidden and Always Hidden say they're empty and offer Layout; categories offer Manage Categories.
     var emptyState: ThawBarEmptyState? {
+        if categoryTarget != nil {
+            return ThawBarEmptyState(
+                message: "No items in this category yet.",
+                action: ThawBarAction(title: "Manage Categories") { [appState] in
+                    appState.navigationState.requestedSettingsDisclosure = .layoutCategories
+                    SettingsSearchNavigation.selectSidebarPane(.menuBarLayout, navigationState: appState.navigationState)
+                    appState.prepareSettingsPresentation()
+                    appState.activate(withPolicy: appState.userWindowActivationPolicy)
+                    appState.openWindow(.settings)
+                }
+            )
+        }
         guard section == .hidden || section == .alwaysHidden else {
             return nil
         }

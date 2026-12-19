@@ -59,6 +59,8 @@ nonisolated struct SearchEntry: Identifiable, @unchecked Sendable {
 
     var disclosure: AppNavigationState.SettingsDisclosure? {
         switch id {
+        case "layout.categories":
+            .layoutCategories
         case "layout.spacers":
             .layoutSpacers
         // Layout's Options tab.

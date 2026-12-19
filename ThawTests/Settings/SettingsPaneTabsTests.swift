@@ -93,15 +93,16 @@ struct SettingsPaneTabsTests {
         for entry in layoutEntries {
             #expect(LayoutDetailTab.tab(for: entry.disclosure) != nil, "\(entry.id) has no tab, so search would land on the wrong one")
         }
+        #expect(LayoutDetailTab.tab(for: .layoutCategories) == .categories)
         #expect(LayoutDetailTab.tab(for: .layoutSpacers) == .spacers)
         #expect(LayoutDetailTab.tab(for: .layoutOptions) == .options)
         #expect(LayoutDetailTab.tab(for: .layoutAppleItems) == .appleItems)
         #expect(LayoutDetailTab.tab(for: nil) == nil)
     }
 
-    @Test("Layout's tabs run Options, Groups, Spacers, then Apple's items")
+    @Test("Layout's tabs run Options, Categories, Groups, Spacers, then Apple's items")
     func layoutTabOrder() {
-        #expect(LayoutDetailTab.allCases == [.options, .groups, .spacers, .appleItems])
+        #expect(LayoutDetailTab.allCases == [.options, .categories, .groups, .spacers, .appleItems])
     }
 
     @Test("Each page's tabs have their own icons")

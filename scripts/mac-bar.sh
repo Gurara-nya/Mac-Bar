@@ -20,7 +20,7 @@ common=(
 case "${1:-}" in
     test)
         sh scripts/lint.sh --strict
-        sh scripts/test-packages.sh ThawBar
+        sh scripts/test-packages.sh MenuBarModel ThawBar
         xcodebuild test -quiet "${common[@]}" THAW_SKIP_XCODE_LINT=1 \
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
             -resultBundlePath "$work/ThawTests.xcresult"

@@ -162,13 +162,22 @@ final class ThawBarAppHost: ThawBarHost {
         await appState.imageCache.recaptureIfWarranted()
     }
 
-    /// Hiding a revealed section closes the bar too, so the panel isn't closed here.
-    func hideSection(_ section: MenuBarSectionName, closing _: ThawBarPanel?) {
+    /// Hiding a revealed section closes the bar too, so the panel isn't closed here;
+    /// category and folder popups own no section, so clicking an item closes the panel directly.
+    func hideSection(_ section: MenuBarSectionName, closing panel: ThawBarPanel?) {
+        if let panel, panel.presentation == .category || panel.presentation == .folder {
+            panel.close()
+            return
+        }
         appState?.menuBarManager.section(withName: section)?.hide()
     }
 
     func dismissBar(_ panel: ThawBarPanel, onOutsidePress event: NSEvent) {
         panel.hide(dismissedBy: MousePress(event))
+    }
+
+    func categoryPanelDidChange(activeCategoryID: String?) {
+        appState?.categoryManager.panelDidChangeActiveCategory(id: activeCategoryID)
     }
 
     func barDidClose(owningSection: MenuBarSectionName?) {

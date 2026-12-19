@@ -26,6 +26,7 @@ the items under New and Fixed.
 
 ### New
 
+- Organize hidden menu bar items into custom menu bar categories (such as AI, Tool, and an automatic Other category for uncategorized items) in Settings › Layout › Categories and item context menus. Clicking between categories smoothly slides and morphs the popup across the menu bar, and each popup can switch between an icon-and-name list and an icon bar.
 - In Settings > Thaw Bar > Effects, preview how the bar opens, adjust icon speed and magnification, and choose a highlight style and color.
 - Press Command-1 through Command-9 to open one of the first nine items in the Thaw Bar. Type pinyin or initials to find Chinese names.
 - In the Thaw Bar, type the start of an item's name to find it, press Home or End to jump to either end, or press Control-Return to right-click. Open the bar with a shortcut or turn on VoiceOver to use these keys.

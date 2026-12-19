@@ -51,6 +51,7 @@ struct LayoutSettingsPagesRenderTests {
         #expect(!bars.isEmpty && bars.allSatisfy { !$0.hasHorizontalScroller }, "the bars wrap rather than scroll sideways")
 
         let disclosures: [(AppNavigationState.SettingsDisclosure, String)] = [
+            (.layoutCategories, "Menu bar categories"),
             (.layoutSpacers, "Spacers"),
             (.layoutAppleItems, "Replace Control Center items"),
             (.layoutOptions, "Item arrangement"),

@@ -29,12 +29,17 @@ public final class ThawBarPanel: NSPanel {
         case section
         /// Folder items opened from their icon, with no section ownership.
         case folder
+        /// Category items opened from a menu bar category trigger, with continuous morph transitions.
+        case category
     }
 
     public private(set) var presentation = Presentation.section
 
     /// Members in folder order, set only for folder presentation.
     public private(set) var folderMemberIdentifiers: [String]?
+
+    /// Active category identifier while presentation == .category.
+    public private(set) var activeCategoryID: String?
 
     /// Opening icon bounds in cache-global coordinates; its horizontal center overrides normal placement.
     private(set) var openingIconFrame: CGRect?
@@ -49,6 +54,13 @@ public final class ThawBarPanel: NSPanel {
 
     /// Suppress auto-hide when activating an inactive screen posts a notification racing with show().
     private(set) var lastShowTimestamp: ContinuousClock.Instant?
+
+    /// Frame morph and animated dismiss state coordinated with ThawBarPanel+CategoryTransition.
+    var isAnimatingFrame = false
+    var targetAnimatedSize: CGSize?
+    var frameAnimationToken: UInt64 = 0
+    var dismissAnimationToken: UInt64 = 0
+    public internal(set) var isDismissingAnimated = false
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -72,7 +84,7 @@ public final class ThawBarPanel: NSPanel {
     var escapeMonitor: ThawBarEventMonitor?
 
     /// The keyboard highlight, shared with the content view.
-    private let keyboardFocus = ThawBarKeyboardFocus()
+    let keyboardFocus = ThawBarKeyboardFocus()
 
     /// Take key focus for shortcut opens and every open under VoiceOver; other clicks keep the front app's focus.
     private var acceptsKeyboard = false
@@ -177,7 +189,7 @@ public final class ThawBarPanel: NSPanel {
         publisher(for: \.frame).map(\.size)
             .removeDuplicates()
             .sink { [weak self] _ in
-                guard let self, let screen else {
+                guard let self, !isAnimatingFrame, let screen else {
                     return
                 }
                 updateOrigin(for: screen)
@@ -191,55 +203,51 @@ public final class ThawBarPanel: NSPanel {
         triggeredByHotkey: Bool = false,
         presentation: Presentation = .section,
         folderMembers: [String]? = nil,
-        openedFrom iconFrame: CGRect? = nil
+        openedFrom iconFrame: CGRect? = nil,
+        category: ThawBarCategoryPresentation? = nil,
+        sourceOverride: (any ThawBarSource)? = nil
     ) {
         guard let host,
-              let source = host.makeSource(for: section, folderMembers: presentation == .folder ? folderMembers : nil)
+              let source = sourceOverride ?? host.makeSource(for: section, folderMembers: presentation == .folder ? folderMembers : nil)
         else {
             return
         }
+        let transition = beginShowTransition(presentation: presentation, on: screen, iconFrame: iconFrame)
         self.presentation = presentation
         folderMemberIdentifiers = presentation == .folder ? folderMembers : nil
+        activeCategoryID = presentation == .category ? category?.id : nil
         openingIconFrame = iconFrame
         host.barWillOpen(section: section)
         let location = host.location(on: screen.thawBarDisplayID)
         let opensAtPointer = Self.concreteLocation(
             for: location,
-            pointerInEmptyMenuBarSpace: location == .dynamic
-                && pointerInEmptyMenuBarSpace(on: screen),
+            pointerInEmptyMenuBarSpace: location == .dynamic && pointerInEmptyMenuBarSpace(on: screen),
             hasPointerLocation: pointerLocation() != nil,
             showsThawIcon: host.showsAnchorIcon
         ) == .mousePointer
         openingPointerX = opensAtPointer ? pointerLocation()?.x : nil
-
         logShow(on: screen, host: host)
-
         hotkeyLocationOverride = triggeredByHotkey && host.opensAtPointerFromShortcut
-        // Probe once per open; the stale marker only suppresses repeated layout-pass lookups.
         staleAnchorWindowID = nil
-
         hasShadow = host.outline.castsShadow
-
-        // Tell the host before taking the section, ahead of any cache update.
         host.barPresentedDidChange(true)
         currentSection = section
         lastShowTimestamp = .now
 
         // A second show can replace the section without closing the panel.
         keyboardFocus.end()
-        installContent(host: host, source: source, screen: screen, section: section)
-
-        // Measure before placement: a zero-size panel at the right edge has no NSWindow.screen for later repositioning.
-        resizeToContent(on: screen)
-
-        // After placement but before showing, so the host can match the bar to where it lands.
+        installContent(host: host, source: source, screen: screen, section: section, category: category, switchDirection: transition.direction)
+        contentView?.layoutSubtreeIfNeeded()
+        resizeToContent(on: screen, animated: transition.morphInPlace)
         host.barWillAppear(self, on: screen)
 
-        // Keep the frontmost app's focus; keyboard-triggered opens take key focus separately.
-        host.effects.present(self)
+        if transition.morphInPlace {
+            orderFrontRegardless()
+        } else {
+            host.effects.present(self)
+        }
+        host.categoryPanelDidChange(activeCategoryID: activeCategoryID)
 
-        // Shortcut opens highlight the first item and take key focus without activating Thaw.
-        // VoiceOver's press on the icon arrives as a click, so under VoiceOver click opens take focus too.
         acceptsKeyboard = triggeredByHotkey || voiceOver.isRunning()
         acceptsMouseMovedEvents = acceptsKeyboard
         if acceptsKeyboard {
@@ -249,10 +257,7 @@ public final class ThawBarPanel: NSPanel {
             keyboardFocus.begin()
             announceHighlight(openingWith: title)
         }
-
-        // Nonactivating panels get no resign-key dismissal, so watch for outside clicks.
         installOutsideClickMonitor()
-
         startRefreshAfterOpening(host: host)
     }
 
@@ -269,14 +274,23 @@ public final class ThawBarPanel: NSPanel {
     }
 
     /// Show cached data immediately; Observation renders background updates as they arrive.
-    private func installContent(host: any ThawBarHost, source: any ThawBarSource, screen: NSScreen, section: MenuBarSectionName) {
+    private func installContent(
+        host: any ThawBarHost,
+        source: any ThawBarSource,
+        screen: NSScreen,
+        section: MenuBarSectionName,
+        category: ThawBarCategoryPresentation?,
+        switchDirection: ThawBarPanelMotion.SwitchDirection
+    ) {
         let inputs = ThawBarHostingView.Inputs(
             host: host,
             source: source,
             keyboardFocus: keyboardFocus,
             panel: self,
             screen: screen,
-            section: section
+            section: section,
+            category: category,
+            switchDirection: switchDirection
         )
         if let hostingView = contentView as? ThawBarHostingView {
             hostingView.update(inputs)
@@ -321,79 +335,23 @@ public final class ThawBarPanel: NSPanel {
         escapeMonitor = nil
         acceptsKeyboard = false
         keyboardFocus.end()
+        resetTransitionStateOnClose()
         // Keep the hosting graph for the next open; show() replaces its inputs instead of rebuilding.
         currentSection = nil
         let ownedSection = presentation == .section
         presentation = .section
+        host?.categoryPanelDidChange(activeCategoryID: nil)
         host?.barPresentedDidChange(false)
         PanelEntrance.dismiss(self)
         super.close()
         host?.barDidClose(owningSection: ownedSection ? closingSection : nil)
     }
 
-    func resizeToContent(on targetScreen: NSScreen? = nil) {
+    func resizeToContent(on targetScreen: NSScreen? = nil, animated: Bool = false) {
         guard let contentView, let screen = targetScreen ?? screen else { return }
         let ideal = contentView.intrinsicContentSize
         guard ideal.width.isFinite, ideal.height.isFinite, ideal.width > 0, ideal.height > 0 else { return }
         guard ideal != frame.size || targetScreen != nil else { return }
-        if ideal != frame.size {
-            setFrame(NSRect(origin: frame.origin, size: ideal), display: true, animate: false)
-        }
-        // Reopening on another screen still needs placement when size is unchanged.
-        updateOrigin(for: screen)
-    }
-}
-
-// MARK: - Keyboard navigation
-
-private extension ThawBarPanel {
-    func handleKeyDown(_ event: NSEvent) -> Bool {
-        let key = KeyCode(rawValue: Int(event.keyCode))
-        let modifiers = Modifiers(nsEventFlags: event.modifierFlags)
-        if key == .returnKey || key == .keypadEnter || key == .space {
-            let secondary = modifiers == .control && key != .space
-            guard modifiers.isEmpty || secondary else { return false }
-            if !event.isARepeat {
-                keyboardFocus.activate(secondary: secondary)
-            }
-            return true
-        }
-
-        let previous = keyboardFocus.index
-        if !navigate(key, modifiers: modifiers) {
-            guard modifiers.isEmpty || modifiers == .shift,
-                  let text = event.characters, !text.isEmpty, text.allSatisfy({ $0.isLetter || $0.isNumber }),
-                  let view = contentView as? ThawBarHostingView
-            else { return false }
-            guard !event.isARepeat else { return true }
-            keyboardFocus.type(text, at: event.timestamp, names: view.itemNames())
-        }
-        pointerRest.rest()
-        if keyboardFocus.index != previous {
-            announceHighlight()
-        }
-        return true
-    }
-
-    func navigate(_ key: KeyCode, modifiers: Modifiers) -> Bool {
-        switch (key, modifiers) {
-        case (.leftArrow, []): keyboardFocus.move(dx: -1, dy: 0)
-        case (.rightArrow, []): keyboardFocus.move(dx: 1, dy: 0)
-        case (.downArrow, []): keyboardFocus.move(dx: 0, dy: 1)
-        case (.upArrow, []): keyboardFocus.move(dx: 0, dy: -1)
-        case (.home, []), (.upArrow, .command): keyboardFocus.jump(to: .first)
-        case (.end, []), (.downArrow, .command): keyboardFocus.jump(to: .last)
-        default: return false
-        }
-        return true
-    }
-
-    /// Reads the highlighted item to VoiceOver, which can't see a highlight that is only drawn.
-    func announceHighlight(openingWith barName: String? = nil) {
-        guard voiceOver.isRunning() else { return }
-        let itemName = keyboardFocus.focusedID.flatMap { (contentView as? ThawBarHostingView)?.itemName(for: $0) }
-        let message = [barName, itemName].compactMap(\.self).joined(separator: ". ")
-        guard !message.isEmpty else { return }
-        voiceOver.announce(message)
+        applyContentFrame(size: ideal, on: screen, animated: animated)
     }
 }

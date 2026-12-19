@@ -14,6 +14,7 @@ import ThawCapture
 @Observable
 final class AppNavigationState {
     nonisolated enum SettingsDisclosure: Hashable {
+        case layoutCategories
         case layoutSpacers
         /// Layout's Options tab, which holds the settings you rarely change.
         case layoutOptions

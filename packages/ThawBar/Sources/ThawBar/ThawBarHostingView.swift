@@ -13,19 +13,30 @@ final class ThawBarHostingView: NSHostingView<ThawBarContentView> {
         NSEdgeInsets()
     }
 
+    /// Observable presentation state mutated on switches so SwiftUI animates transitions in place.
+    let presentationState: ThawBarPresentationState
+
     /// The size the panel was last fitted to. See ThawBarContentFit.
     private var contentFit = ThawBarContentFit()
 
     override func layout() {
         super.layout()
         let ideal = intrinsicContentSize
-        guard let panel = window as? ThawBarPanel, contentFit.needsResize(ideal: ideal, frameSize: panel.frame.size) else {
+        guard let panel = window as? ThawBarPanel else {
             return
         }
-        panel.resizeToContent()
+        if panel.isAnimatingFrame, let target = panel.targetAnimatedSize, target == ideal {
+            return
+        }
+        let referenceSize = panel.targetAnimatedSize ?? panel.frame.size
+        guard contentFit.needsResize(ideal: ideal, frameSize: referenceSize) else {
+            return
+        }
+        let shouldAnimate = panel.isVisible && (panel.presentation == .category || panel.presentation == .folder)
+        panel.resizeToContent(animated: shouldAnimate)
         // Without a screen the panel did not resize, so the next pass tries again.
         if panel.screen != nil {
-            contentFit.noteResize(ideal: ideal, frameSize: panel.frame.size)
+            contentFit.noteResize(ideal: ideal, frameSize: panel.targetAnimatedSize ?? panel.frame.size)
         }
     }
 
@@ -38,41 +49,52 @@ final class ThawBarHostingView: NSHostingView<ThawBarContentView> {
         weak var panel: ThawBarPanel?
         let screen: NSScreen
         let section: MenuBarSectionName
+        var category: ThawBarCategoryPresentation?
+        var switchDirection: ThawBarPanelMotion.SwitchDirection = .none
     }
 
     init(_ inputs: Inputs) {
-        super.init(rootView: Self.makeContentView(inputs))
-    }
-
-    /// Reuse the hosting graph with new inputs; rebuilding on each show grows process-lifetime SwiftUI caches.
-    func update(_ inputs: Inputs) {
-        rootView = Self.makeContentView(inputs)
-    }
-
-    private static func makeContentView(_ inputs: Inputs) -> ThawBarContentView {
-        ThawBarContentView(
-            host: inputs.host,
+        let state = ThawBarPresentationState(
             source: inputs.source,
-            keyboardFocus: inputs.keyboardFocus,
-            panel: inputs.panel,
             screen: inputs.screen,
-            section: inputs.section
+            section: inputs.section,
+            category: inputs.category,
+            switchDirection: inputs.switchDirection
         )
+        presentationState = state
+        super.init(
+            rootView: ThawBarContentView(
+                host: inputs.host,
+                presentationState: state,
+                keyboardFocus: inputs.keyboardFocus,
+                panel: inputs.panel
+            )
+        )
+    }
+
+    /// Update observable inputs in place so SwiftUI preserves the view graph and animates switches.
+    func update(_ inputs: Inputs) {
+        presentationState.switchDirection = inputs.switchDirection
+        presentationState.source = inputs.source
+        presentationState.screen = inputs.screen
+        presentationState.section = inputs.section
+        presentationState.category = inputs.category
+        contentFit = ThawBarContentFit()
     }
 
     /// Resolve names only when typing, so live picture updates do no extra work.
     func itemNames() -> [String: String] {
-        let entries = rootView.source.entries(on: rootView.screen.thawBarDisplayID)
+        let entries = presentationState.source.entries(on: presentationState.screen.thawBarDisplayID)
         return entries.reduce(into: [:]) { names, entry in
-            names[entry.id] = rootView.source.name(for: entry)
+            names[entry.id] = presentationState.source.name(for: entry)
         }
     }
 
     /// VoiceOver should read the selected item even if the source has just reordered.
     func itemName(for id: String) -> String? {
-        let entries = rootView.source.entries(on: rootView.screen.thawBarDisplayID)
+        let entries = presentationState.source.entries(on: presentationState.screen.thawBarDisplayID)
         guard let entry = entries.first(where: { $0.id == id }) else { return nil }
-        return rootView.source.name(for: entry)
+        return presentationState.source.name(for: entry)
     }
 
     @available(*, unavailable)

@@ -37,6 +37,8 @@ struct LayoutDetailTabs: View {
             )
         }
         switch selected {
+        case .categories:
+            MenuBarLayoutCategoriesSection()
         case .groups:
             MenuBarLayoutGroupsSection(navigation: groupNavigation)
         case .spacers:

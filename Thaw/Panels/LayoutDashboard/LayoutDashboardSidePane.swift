@@ -17,11 +17,12 @@ struct LayoutDashboardSidePane: View {
     let isEditable: Bool
 
     enum Pane: CaseIterable, ThawTab {
-        case item, groups, spacers, appleItems
+        case item, categories, groups, spacers, appleItems
 
         var title: LocalizedStringResource {
             switch self {
             case .item: "Item"
+            case .categories: "Categories"
             case .groups: "Groups"
             case .spacers: "Spacers"
             case .appleItems: "Apple’s Items"
@@ -39,6 +40,7 @@ struct LayoutDashboardSidePane: View {
         var tab: LayoutDetailTab? {
             switch self {
             case .item: nil
+            case .categories: .categories
             case .groups: .groups
             case .spacers: .spacers
             case .appleItems: .appleItems

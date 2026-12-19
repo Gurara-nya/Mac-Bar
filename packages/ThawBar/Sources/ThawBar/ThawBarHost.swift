@@ -150,10 +150,14 @@ public protocol ThawBarHost: AnyObject {
     func dismissBar(_ panel: ThawBarPanel, onOutsidePress event: NSEvent)
     /// After the window closed. owningSection is the closed section in section presentation, nil for folders.
     func barDidClose(owningSection: MenuBarSectionName?)
+    /// Called when the panel switches active category or closes a category popup; nil when none is open.
+    func categoryPanelDidChange(activeCategoryID: String?)
 }
 
 public extension ThawBarHost {
     var effects: ThawBarEffects { ThawBarEffects() }
+
+    func categoryPanelDidChange(activeCategoryID _: String?) {}
 
     func chrome(_ content: some View, shape: ThawBarBorderShape, on _: NSScreen) -> AnyView {
         AnyView(content.background(.regularMaterial, in: shape))

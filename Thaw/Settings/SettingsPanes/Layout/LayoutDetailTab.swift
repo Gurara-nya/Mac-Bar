@@ -11,12 +11,14 @@ import ThawUI
 /// What the Layout page shows under its bars, one list at a time.
 nonisolated enum LayoutDetailTab: CaseIterable, ThawTab {
     case options
+    case categories
     case groups
     case spacers
     case appleItems
 
     var title: LocalizedStringResource {
         switch self {
+        case .categories: "Categories"
         case .groups: "Groups"
         case .spacers: "Spacers"
         case .options: "Options"
@@ -26,6 +28,7 @@ nonisolated enum LayoutDetailTab: CaseIterable, ThawTab {
 
     var systemImage: String {
         switch self {
+        case .categories: "square.grid.2x2"
         case .groups: "square.stack.3d.up"
         case .spacers: "arrow.left.and.right"
         case .options: "slider.horizontal.3"
@@ -36,6 +39,7 @@ nonisolated enum LayoutDetailTab: CaseIterable, ThawTab {
     /// The tab a search result opens, so the setting it names is on screen.
     static func tab(for disclosure: AppNavigationState.SettingsDisclosure?) -> LayoutDetailTab? {
         switch disclosure {
+        case .layoutCategories: .categories
         case .layoutSpacers: .spacers
         case .layoutOptions: .options
         case .layoutAppleItems: .appleItems

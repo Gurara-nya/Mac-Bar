@@ -41,6 +41,8 @@ final class GroupFolders {
 
     @ObservationIgnored private let diagLog = DiagLog(category: "GroupFolders")
     @ObservationIgnored private weak var appState: AppState?
+    /// Dedicated owner for user-authored menu bar categories (e.g. AI, Tool, Other).
+    let categories = MenuBarCategoryManager()
     private var folderIDs: Set<UUID>
     private var styles: [UUID: Style]
     @ObservationIgnored private var statusItems: [UUID: NSStatusItem] = [:]
@@ -77,6 +79,7 @@ final class GroupFolders {
 
     func performSetup(with appState: AppState) {
         self.appState = appState
+        categories.performSetup(with: appState)
         observationTask = Task { @MainActor [weak self, groupManager = appState.itemGroupManager] in
             for await _ in Observations({ groupManager.groupSet }) {
                 self?.reconcile()
@@ -85,6 +88,9 @@ final class GroupFolders {
     }
 
     static nonisolated func label(for tag: MenuBarItemTag) -> String? {
+        if let categoryLabel = MenuBarCategoryManager.label(for: tag) {
+            return categoryLabel
+        }
         guard tag.isThawOwnedNamespace, tag.title.hasPrefix(autosavePrefix) else { return nil }
         let labels = Defaults.store.dictionary(forKey: labelsKey) as? [String: String]
         return labels?[tag.title]
@@ -145,11 +151,15 @@ final class GroupFolders {
 
     func ownsWindowID(_ windowID: CGWindowID) -> Bool {
         statusItems.values.contains { $0.button?.window?.windowServerID == windowID }
+            || categories.ownsWindowID(windowID)
     }
 
-    /// Whether the pointer is on a folder icon, so the panel's outside-click
-    /// dismissal leaves that icon's own toggle to it.
+    /// Whether the pointer is on a folder or category icon, so the panel's outside-click
+    /// dismissal leaves that icon's own toggle or smooth category switch to it.
     func iconContainsPointer() -> Bool {
+        if categories.iconContainsPointer() {
+            return true
+        }
         guard let itemManager = appState?.itemManager, let pointer = MouseHelpers.locationCoreGraphics else {
             return false
         }

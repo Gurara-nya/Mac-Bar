@@ -15,7 +15,7 @@ extension ThawBarPanel {
                 .keyDown,
                 local: { [weak self] event in
                     guard event.keyCode == 53 else { return event }
-                    MainActor.assumeIsolated { self?.hide() }
+                    MainActor.assumeIsolated { self?.dismissForInteractiveAction() }
                     return nil
                 },
                 global: { [weak self] event in
@@ -23,7 +23,7 @@ extension ThawBarPanel {
                     MainActor.assumeIsolated {
                         // Do not use another app's Esc to close the bar unless the pointer is over it.
                         guard let self, self.frame.contains(NSEvent.mouseLocation) else { return }
-                        self.hide()
+                        self.dismissForInteractiveAction()
                     }
                 }
             )
@@ -34,6 +34,14 @@ extension ThawBarPanel {
             MainActor.assumeIsolated {
                 self?.hideIfClickIsOutside(event)
             }
+        }
+    }
+
+    private func dismissForInteractiveAction() {
+        if presentation == .category {
+            dismissAnimated()
+        } else {
+            hide()
         }
     }
 
@@ -83,7 +91,11 @@ extension ThawBarPanel {
         {
             return
         }
-        if presentation == .folder, host?.isPointerOnFolderIcon() == true {
+        if presentation == .folder || presentation == .category, host?.isPointerOnFolderIcon() == true {
+            return
+        }
+        if presentation == .category {
+            dismissAnimated()
             return
         }
         // The host notes the press if it needs to, then hides the bar.

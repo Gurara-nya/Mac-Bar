@@ -233,6 +233,7 @@ private struct LayoutItemPlacementSection: View {
             }
             LabeledContent("Width", value: LayoutItemFacts.width(of: item))
             LayoutItemGroupRow(item: item, section: section, ordered: ordered)
+            LayoutItemCategoryRow(item: item)
             if let appWide = LayoutAppWideMoves.make(for: item, appState: appState) {
                 LabeledContent(appWide.note) {
                     Menu("Move All") {

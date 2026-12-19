@@ -39,6 +39,15 @@ nonisolated extension SearchIndex {
             property: .layout("sectionDividerStyle")
         ),
         SearchEntry(
+            id: "layout.categories",
+            title: "Categories",
+            descriptionText: String(localized: "Group hidden menu bar items into menu bar categories such as AI, Tool, and Other with smooth popup lists."),
+            pane: .menuBarLayout,
+            section: "Categories",
+            keywords: ["category", "categories", "folder", "ai", "tool", "other", "list", "popup", "group"],
+            property: nil
+        ),
+        SearchEntry(
             id: "layout.spacers",
             title: "Spacers",
             descriptionText: String(localized: "Insert empty gap items into the menu bar and adjust their width."),
